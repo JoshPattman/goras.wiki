@@ -1,0 +1,2215 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>goras: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/JoshPattman/goras/data_generators.go (86.7%)</option>
+				
+				<option value="file1">github.com/JoshPattman/goras/epoch_callbacks.go (0.0%)</option>
+				
+				<option value="file2">github.com/JoshPattman/goras/layer.go (33.3%)</option>
+				
+				<option value="file3">github.com/JoshPattman/goras/layer_activation.go (65.1%)</option>
+				
+				<option value="file4">github.com/JoshPattman/goras/layer_conv.go (0.0%)</option>
+				
+				<option value="file5">github.com/JoshPattman/goras/layer_dense.go (81.8%)</option>
+				
+				<option value="file6">github.com/JoshPattman/goras/layer_dropout.go (0.0%)</option>
+				
+				<option value="file7">github.com/JoshPattman/goras/layer_input.go (87.5%)</option>
+				
+				<option value="file8">github.com/JoshPattman/goras/layer_onehot.go (64.7%)</option>
+				
+				<option value="file9">github.com/JoshPattman/goras/layer_pooling.go (0.0%)</option>
+				
+				<option value="file10">github.com/JoshPattman/goras/layer_reshape.go (0.0%)</option>
+				
+				<option value="file11">github.com/JoshPattman/goras/loss_bce.go (70.0%)</option>
+				
+				<option value="file12">github.com/JoshPattman/goras/loss_cce.go (72.2%)</option>
+				
+				<option value="file13">github.com/JoshPattman/goras/loss_l2.go (0.0%)</option>
+				
+				<option value="file14">github.com/JoshPattman/goras/loss_mse.go (75.0%)</option>
+				
+				<option value="file15">github.com/JoshPattman/goras/loss_weightedadditive.go (0.0%)</option>
+				
+				<option value="file16">github.com/JoshPattman/goras/model.go (55.3%)</option>
+				
+				<option value="file17">github.com/JoshPattman/goras/namer.go (100.0%)</option>
+				
+				<option value="file18">github.com/JoshPattman/goras/op_onehot.go (71.4%)</option>
+				
+				<option value="file19">github.com/JoshPattman/goras/shape_validation.go (50.0%)</option>
+				
+				<option value="file20">github.com/JoshPattman/goras/utils.go (33.3%)</option>
+				
+				<option value="file21">github.com/JoshPattman/goras/utils_image.go (0.0%)</option>
+				
+				<option value="file22">github.com/JoshPattman/goras/utils_tensor.go (48.8%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package goras
+
+import T "gorgonia.org/tensor"
+
+// TrainingDataGenerator is used by a model to generate data on-the-fly during training.
+type TrainingDataGenerator interface {
+        // NextBatch returns the next batch of data and labels. If there is no more data, it should return nil, nil, nil.
+        NextBatch() (map[string]T.Tensor, map[string]T.Tensor, error)
+        Reset(batchSize int) error // Resets the generator for the next epoch
+        NumBatches() int           // Returns the number of batches in this epoch
+}
+
+var _ TrainingDataGenerator = &amp;TensorTrainingDataGenerator{}
+
+// TensorTrainingDataGenerator is a TrainingDataGenerator that uses tensors as inputs and outputs.
+// It should only be used with small datasets, as it requires the entire dataset to be loaded into memory at once.
+type TensorTrainingDataGenerator struct {
+        inputs                map[string]T.Tensor
+        outputs               map[string]T.Tensor
+        currentBatchedInputs  []map[string]T.Tensor
+        currentBatchedOutputs []map[string]T.Tensor
+        currentBatch          int
+}
+
+// NewTTDG creates a new TensorTrainingDataGenerator.
+// This is used by the fit method of the model to generate batches of data.
+// The inputs and outputs are the training data and labels respectively.
+// They are a slice due to multiple input output capabilities. If you only have one input and output, you can pass in a slice of length 1 for both.
+func NewTTDG(xs, ys map[string]T.Tensor) *TensorTrainingDataGenerator <span class="cov8" title="1">{
+        return &amp;TensorTrainingDataGenerator{
+                inputs:  xs,
+                outputs: ys,
+        }
+}</span>
+
+func (t *TensorTrainingDataGenerator) NextBatch() (map[string]T.Tensor, map[string]T.Tensor, error) <span class="cov8" title="1">{
+        if t.currentBatch &gt;= len(t.currentBatchedInputs) </span><span class="cov8" title="1">{
+                return nil, nil, nil
+        }</span>
+        <span class="cov8" title="1">t.currentBatch++
+        return t.currentBatchedInputs[t.currentBatch-1], t.currentBatchedOutputs[t.currentBatch-1], nil</span>
+}
+
+func (t *TensorTrainingDataGenerator) Reset(batchSize int) error <span class="cov8" title="1">{
+        t.currentBatch = 0
+        var err error
+        t.currentBatchedInputs, _, err = batchMultipleTensors(t.inputs, batchSize, false)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">t.currentBatchedOutputs, _, err = batchMultipleTensors(t.outputs, batchSize, false)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (t *TensorTrainingDataGenerator) NumBatches() int <span class="cov8" title="1">{
+        return len(t.currentBatchedInputs)
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package goras
+
+import (
+        "fmt"
+        "os"
+)
+
+type EpochCallback func(epoch int, avgLoss float64) error
+
+// SaveModelParametersCallback saves the model parameters to the given path.
+// It overwrites the file at the given path each epoch, so you only get the most recent model.
+func SaveModelParametersCallback(model *Model, path string) EpochCallback <span class="cov0" title="0">{
+        return func(epoch int, avgLoss float64) error </span><span class="cov0" title="0">{
+                f, err := os.Create(path)
+                if err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+                <span class="cov0" title="0">defer f.Close()
+                return model.WriteParams(f)</span>
+        }
+}
+
+// RepeatedSaveModelParametersCallback saves the model parameters to the given path.
+// It saves the model every `every` epochs, so you get multiple models.
+// The path should contain a %v format specifier, which will be replaced with the epoch number.
+func RepeatedSaveModelParametersCallback(model *Model, pathWithFormat string, every int) EpochCallback <span class="cov0" title="0">{
+        return func(epoch int, avgLoss float64) error </span><span class="cov0" title="0">{
+                if epoch%every == 0 </span><span class="cov0" title="0">{
+                        f, err := os.Create(fmt.Sprintf(pathWithFormat, epoch))
+                        if err != nil </span><span class="cov0" title="0">{
+                                return err
+                        }</span>
+                        <span class="cov0" title="0">defer f.Close()
+                        return model.WriteParams(f)</span>
+                }
+                <span class="cov0" title="0">return nil</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package goras
+
+import (
+        G "gorgonia.org/gorgonia"
+)
+
+// Layer is an interface that all layers must implement to be able to be added to a model.
+type Layer interface {
+        Parameters() map[string]*G.Node // This returns a map of the parameters. E.g. {"weights":[...], "biases":[...]}
+        Name() string                   // This returns a name unique to this layer in the model
+        Trainable() bool                // This specifies whether the layer is updated during Fit()
+        Type() string                   // This is used for Summary()
+        Node() *G.Node                  // This returns the node used as the main output for this layer
+        INodes() []*G.Node              // This returns all nodes used as inputs to this layer
+}
+
+// LayerBase is a struct that all layers should embed.
+// It provides some useful shared fields and methods.
+type LayerBase struct {
+        Graph       *G.ExprGraph
+        LayerName   string
+        LayerType   string
+        IsTrainable bool
+        OutputNode  *G.Node
+        InputNodes  []*G.Node
+}
+
+// Name returns the name of the layer (e.g. "model_1").
+func (l *LayerBase) Name() string <span class="cov8" title="1">{
+        return l.LayerName
+}</span>
+
+// Type returns the type of the layer (e.g. "dense").
+func (l *LayerBase) Type() string <span class="cov0" title="0">{
+        return l.LayerType
+}</span>
+
+// Trainable returns whether the layer is trainable at the moment.
+func (l *LayerBase) Trainable() bool <span class="cov8" title="1">{
+        return l.IsTrainable
+}</span>
+
+// Node returns the final node in this layer (the output node)
+func (l *LayerBase) Node() *G.Node <span class="cov8" title="1">{
+        return l.OutputNode
+}</span>
+
+// INodes returns the input nodes of this layer.
+func (l *LayerBase) INodes() []*G.Node <span class="cov0" title="0">{
+        return l.InputNodes
+}</span>
+
+// Stuff for reducing repetitive code
+type attacher interface {
+        Attach(*G.Node) (*G.Node, error)
+}
+
+func mustAttach(l attacher, x *G.Node) *G.Node <span class="cov0" title="0">{
+        n, err := l.Attach(x)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return n</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package goras
+
+import (
+        "fmt"
+
+        G "gorgonia.org/gorgonia"
+        T "gorgonia.org/tensor"
+)
+
+// ActivationLayer is a layer that applies an activation function to its input.
+//   - Input/Output Shape: any shape
+type ActivationLayer struct {
+        LayerBase
+        Activation    string
+        LeakyReluGrad float64
+}
+
+// Activation creates a new ActivationLayer on the Model with the given activation function.
+// The activation function can be one of ["sigmoid", "relu", "tanh", "binary", "softmax", "leakyrelu"].
+func Activation(m *Model, name string, activation string) *ActivationLayer <span class="cov8" title="1">{
+        a := &amp;ActivationLayer{LayerBase{m.Graph, name, "activation(" + activation + ")", false, nil, nil}, activation, 0.01}
+        m.AddLayer(a)
+        return a
+}</span>
+
+// Sigmoid creates a new ActivationLayer on the Model with the sigmoid activation function.
+func Sigmoid(m *Model, name string) *ActivationLayer <span class="cov8" title="1">{
+        return Activation(m, name, "sigmoid")
+}</span>
+
+// Relu creates a new ActivationLayer on the Model with the relu activation function.
+func Relu(m *Model, name string) *ActivationLayer <span class="cov8" title="1">{
+        return Activation(m, name, "relu")
+}</span>
+
+// Tanh creates a new ActivationLayer on the Model with the tanh activation function.
+func Tanh(m *Model, name string) *ActivationLayer <span class="cov8" title="1">{
+        return Activation(m, name, "tanh")
+}</span>
+
+// Binary creates a new ActivationLayer on the Model with the binary activation function.
+func Binary(m *Model, name string) *ActivationLayer <span class="cov8" title="1">{
+        return Activation(m, name, "binary")
+}</span>
+
+// Softmax creates a new ActivationLayer on the Model with the softmax activation function.
+func Softmax(m *Model, name string) *ActivationLayer <span class="cov0" title="0">{
+        return Activation(m, name, "softmax")
+}</span>
+
+// LeakyRelu creates a new ActivationLayer on the Model with the leaky relu activation function.
+// You can optionally specify the negative gradient (LeakyRely(model, name, grad)).
+// If you don't, it will default to 0.01.
+func LeakyRelu(m *Model, name string, grad ...float64) *ActivationLayer <span class="cov8" title="1">{
+        a := Activation(m, name, "leakyrelu")
+        if len(grad) &gt; 0 </span><span class="cov8" title="1">{
+                a.LeakyReluGrad = grad[0]
+        }</span>
+        <span class="cov8" title="1">return a</span>
+}
+
+// Attach attaches this layer to a previous node.
+func (l *ActivationLayer) Attach(n *G.Node) (*G.Node, error) <span class="cov8" title="1">{
+        var on *G.Node
+        var err error
+        switch l.Activation </span>{
+        case "sigmoid":<span class="cov8" title="1">
+                on, err = G.Sigmoid(n)</span>
+        case "relu":<span class="cov8" title="1">
+                on, err = G.Rectify(n)</span>
+        case "tanh":<span class="cov8" title="1">
+                on, err = G.Tanh(n)</span>
+        case "binary":<span class="cov8" title="1">
+                on, err = G.Gt(n, G.NewConstant(defaultVal(n.Dtype()), G.WithType(n.Dtype()), G.WithName(fmt.Sprintf("%s.binarythresh", l.Name()))), true)</span>
+        case "softmax":<span class="cov0" title="0">
+                on, err = customSoftMax(n)</span> //G.SoftMax(n, 1) // TODO: my custom softmax seems to be working but gorgonias dosn't. Invistigate more and maybe create an issue.
+        case "leakyrelu":<span class="cov8" title="1">
+                //return nil, fmt.Errorf("leakyrelu is currently broken, please just use relu for now.")
+                //on, err = G.LeakyRelu(n, l.LeakyReluGrad)
+                on, err = customLeakyRelu(n, l.LeakyReluGrad, l.Name())</span> // TODO: my custom leakyrelu seems to be working but gorgonias dosn't. Invistigate more and maybe create an issue.
+        default:<span class="cov0" title="0">
+                return nil, fmt.Errorf("invalid activation '%s'", l.Activation)</span>
+        }
+        <span class="cov8" title="1">l.OutputNode = on
+        if on != nil </span><span class="cov8" title="1">{
+                G.WithName(l.Name() + ".activation")(on)
+        }</span>
+        <span class="cov8" title="1">l.InputNodes = []*G.Node{n}
+        return on, err</span>
+}
+
+func defaultVal(dtype T.Dtype) interface{} <span class="cov8" title="1">{
+        switch dtype </span>{
+        case T.Float64:<span class="cov0" title="0">
+                return float64(0.0)</span>
+        case T.Float32:<span class="cov8" title="1">
+                return float32(0.0)</span>
+        case T.Int:<span class="cov0" title="0">
+                return int(0)</span>
+        case T.Bool:<span class="cov0" title="0">
+                return false</span>
+        default:<span class="cov0" title="0">
+                panic("type is not implemented to be default vallable. please open an issue so i will fix")</span>
+        }
+}
+
+// MustAttach attaches this layer to a previous node. It panics on error.
+func (l *ActivationLayer) MustAttach(n *G.Node) *G.Node <span class="cov0" title="0">{ return mustAttach(l, n) }</span>
+
+// Parameters returns a map of the parameters of the layer.
+func (l *ActivationLayer) Parameters() map[string]*G.Node <span class="cov8" title="1">{ return make(map[string]*G.Node) }</span>
+
+// This function is designed to be a drop in replacement for G.SoftMax.
+// This is to try and find the dreaded softmax panic.
+// It will also only do stuff on axis 1
+// Also, this is probably slower than the built in softmax function as it uses mutiple nodes.
+// TODO: i think that gorgonia might have fixed the softmax issue. Investigate more.
+func customSoftMax(x *G.Node) (*G.Node, error) <span class="cov0" title="0">{
+        var err error
+        exponentiatedClasses, err := G.Exp(x)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">summedExponentiatedClasses, err := G.Sum(exponentiatedClasses, 1)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return G.BroadcastHadamardDiv(exponentiatedClasses, summedExponentiatedClasses, []byte{}, []byte{1})</span>
+}
+
+// IMPORTANT:CURRENTLY BROKEN
+// Again, I think the goriginia Leakyrelu is broken. This is a drop in replacement.
+// TODO: investigate more.
+func customLeakyRelu(x *G.Node, alpha float64, name string) (*G.Node, error) <span class="cov8" title="1">{
+        var err error
+        var alphaVal interface{}
+        switch x.Dtype() </span>{
+        case T.Float64:<span class="cov0" title="0">
+                alphaVal = -float64(alpha)</span>
+        case T.Float32:<span class="cov8" title="1">
+                alphaVal = -float32(alpha)</span>
+        default:<span class="cov0" title="0">
+                return nil, fmt.Errorf("leakyrelu can only be used on float64 and float32")</span>
+        }
+
+        <span class="cov8" title="1">rect, err := G.Rectify(x)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">alphaNode := G.NewConstant(alphaVal, G.WithType(x.Dtype()), G.WithName(fmt.Sprintf("%s.alpha", name)))
+        multAlphaNode, err := G.HadamardProd(x, alphaNode)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">multAlphaNode, err = G.Rectify(multAlphaNode)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">total, err := G.Sub(rect, multAlphaNode)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">return total, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package goras
+
+import (
+        G "gorgonia.org/gorgonia"
+)
+
+// Conv2DLayer is a 2D convolutional layer.
+//   - Input Shape: (batch_size, previous_kernels/previous_channels, img_width, img_height)
+//   - Output Shape: (batch_size, num_kernels, img_width, img_height)
+type Conv2DLayer struct {
+        LayerBase
+        Kernels    *G.Node
+        KernelSize []int
+        NumKernels int
+        Stride     []int
+        Padding    string
+}
+
+// SimpleConv2D is a constructor to create a 2D convolutional layer.
+// It has a kernel shape of [kernelSize, kernelSize], a stride of [1, 1], and padding of "same".
+// This means that the output will be the same shape as the input.
+func SimpleConv2D(m *Model, name string, kernelSize int, numKernels int) *Conv2DLayer <span class="cov0" title="0">{
+        l := &amp;Conv2DLayer{
+                LayerBase{m.Graph, name, "conv2d", true, nil, nil},
+                nil,
+                []int{kernelSize, kernelSize},
+                numKernels,
+                []int{1, 1},
+                "same",
+        }
+        m.AddLayer(l)
+        return l
+}</span>
+
+// Conv2D is a constructor to create a 2D convolutional layer.
+// Options for padding are "same" or "valid".
+func Conv2D(m *Model, name string, kernelShape, stride []int, padding string, numKernels int) *Conv2DLayer <span class="cov0" title="0">{
+        l := &amp;Conv2DLayer{
+                LayerBase{m.Graph, name, "conv2d", true, nil, nil},
+                nil,
+                kernelShape,
+                numKernels,
+                stride,
+                padding,
+        }
+        m.AddLayer(l)
+        return l
+}</span>
+
+// Attach attaches this layer to a previous node.
+func (l *Conv2DLayer) Attach(x *G.Node) (*G.Node, error) <span class="cov0" title="0">{
+        if err := validateShape(x.Shape(), valNDims(4)); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">pad := []int{0, 0} // padding=valid
+        if l.Padding == "same" </span><span class="cov0" title="0">{
+                pad = []int{l.KernelSize[0] / 2, l.KernelSize[1] / 2}
+        }</span>
+        <span class="cov0" title="0">previousKernels := x.Shape()[1]
+        l.Kernels = G.NewTensor(l.Graph, x.Dtype(), 4, G.WithShape(l.NumKernels, previousKernels, l.KernelSize[0], l.KernelSize[1]), G.WithInit(G.GlorotN(1.0)), G.WithName(l.Name()+".kernels"))
+        on, err := G.Conv2d(x, l.Kernels, l.KernelSize, pad, l.Stride, []int{1, 1})
+        l.OutputNode = on
+        if on != nil </span><span class="cov0" title="0">{
+                G.WithName(l.Name() + ".conv")(on)
+        }</span>
+        <span class="cov0" title="0">l.InputNodes = []*G.Node{x}
+        return on, err</span>
+}
+
+// MustAttach attaches this layer to a previous node. It panics on error.
+func (l *Conv2DLayer) MustAttach(n *G.Node) *G.Node <span class="cov0" title="0">{ return mustAttach(l, n) }</span>
+
+// Parameters returns a map of the parameters of the layer.
+func (l *Conv2DLayer) Parameters() map[string]*G.Node <span class="cov0" title="0">{
+        return map[string]*G.Node{"kernels": l.Kernels}
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package goras
+
+import (
+        G "gorgonia.org/gorgonia"
+        T "gorgonia.org/tensor"
+)
+
+// DenseLayer is a layer that performs a dense (fully connected) operation.
+// It does not perform any activation or dropout.
+//   - Input Shape: (batch_size, num_inputs)
+//   - Output Shape: (batch_size, num_nodes)
+type DenseLayer struct {
+        LayerBase
+        Weights *G.Node
+        Nodes   int
+}
+
+// Dense creates a new dense layer on the specified model.
+func Dense(m *Model, name string, nodes int) *DenseLayer <span class="cov8" title="1">{
+        d := &amp;DenseLayer{LayerBase{m.Graph, name, "dense", true, nil, nil}, nil, nodes}
+        m.AddLayer(d)
+        return d
+}</span>
+
+// Attach attaches the layer to a previous node.
+func (l *DenseLayer) Attach(n *G.Node) (*G.Node, error) <span class="cov8" title="1">{
+        if err := validateShape(n.Shape(), valNDims(2)); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">numInputs := n.Shape()[1]
+        batchSize := n.Shape()[0]
+        l.Weights = G.NewMatrix(l.Graph, n.Dtype(), G.WithShape(numInputs+1, l.Nodes), G.WithInit(G.GlorotN(1.0)), G.WithName(l.Name()+".weights"))
+        bias := G.NewConstant(T.Ones(n.Dtype(), batchSize, 1), G.WithName(l.Name()+".bias"))
+        // Build the graph
+        withBias, err := G.Concat(1, n, bias)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">multiplied, err := G.Mul(withBias, l.Weights)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">l.OutputNode = multiplied
+        if l.OutputNode != nil </span><span class="cov8" title="1">{
+                G.WithName(l.Name() + ".matmul")(l.OutputNode)
+        }</span>
+        <span class="cov8" title="1">l.InputNodes = []*G.Node{n}
+        return multiplied, nil</span>
+}
+
+// MustAttach attaches the layer to a previous node, panicking on error.
+func (l *DenseLayer) MustAttach(n *G.Node) *G.Node <span class="cov0" title="0">{ return mustAttach(l, n) }</span>
+
+// Parameters returns a map of the parameters of the layer.
+func (l *DenseLayer) Parameters() map[string]*G.Node <span class="cov8" title="1">{
+        return map[string]*G.Node{"weights": l.Weights}
+}</span>
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package goras
+
+import (
+        G "gorgonia.org/gorgonia"
+)
+
+// DropoutLayer is a dropout layer.
+//   - Input/Output Shape: any shape
+type DropoutLayer struct {
+        LayerBase
+        DropoutProbability float64
+}
+
+// Dropout creates a new DropoutLayer on the Model with the given dropout probability.
+func Dropout(m *Model, name string, dropoutProbability float64) *DropoutLayer <span class="cov0" title="0">{
+        d := &amp;DropoutLayer{LayerBase{m.Graph, name, "dropout", false, nil, nil}, dropoutProbability}
+        m.AddLayer(d)
+        return d
+}</span>
+
+// Attach attaches the DropoutLayer to the given node.
+func (l *DropoutLayer) Attach(n *G.Node) (*G.Node, error) <span class="cov0" title="0">{
+        on, err := G.Dropout(n, l.DropoutProbability)
+        l.OutputNode = on
+        if on != nil </span><span class="cov0" title="0">{
+                G.WithName(l.Name() + ".dropout")(on)
+        }</span>
+        <span class="cov0" title="0">l.InputNodes = []*G.Node{n}
+        return on, err</span>
+}
+
+// MustAttach attaches the DropoutLayer to the given node. It panics on error.
+func (l *DropoutLayer) MustAttach(n *G.Node) *G.Node <span class="cov0" title="0">{ return mustAttach(l, n) }</span>
+
+// Parameters returns a map of the parameters of the layer.
+func (d *DropoutLayer) Parameters() map[string]*G.Node <span class="cov0" title="0">{ return make(map[string]*G.Node) }</span>
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package goras
+
+import (
+        G "gorgonia.org/gorgonia"
+        T "gorgonia.org/tensor"
+)
+
+// InputLayer is a layer that takes an input of a specific shape.
+//   - Input/Output Shape: (batch_size, ...other_dims) [the specified shape]
+type InputLayer struct {
+        LayerBase
+}
+
+// Input creates a new input layer on the specified model.
+// To access the resulting *Node, use the .Node() function.
+func Input(m *Model, name string, dtype T.Dtype, shape ...int) *InputLayer <span class="cov8" title="1">{
+        if err := validateShape(shape, valAtLeastNDims(1)); err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov8" title="1">t := G.NewTensor(m.Graph, dtype, len(shape), G.WithShape(shape...), G.WithName(name+".input"))
+        i := &amp;InputLayer{LayerBase{m.Graph, name, "input", false, t, nil}}
+        m.AddLayer(i)
+        i.InputNodes = []*G.Node{}
+        return i</span>
+}
+
+// Parameters returns a map of the parameters of the layer.
+func (l *InputLayer) Parameters() map[string]*G.Node <span class="cov8" title="1">{ return make(map[string]*G.Node) }</span>
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package goras
+
+import (
+        "fmt"
+
+        G "gorgonia.org/gorgonia"
+        T "gorgonia.org/tensor"
+)
+
+// A OneHotLayer is a layer that performs a one-hot encoding of the input.
+// The input should be a 1D tensor of integers (batchsize,).
+// The output will be a 2D tensor of the specified dtype (batchsize, numClasses).
+type OneHotLayer struct {
+        LayerBase
+        NumClasses int
+        DType      T.Dtype
+}
+
+// Parameters implements Layer.
+func (*OneHotLayer) Parameters() map[string]*G.Node <span class="cov0" title="0">{
+        return map[string]*G.Node{}
+}</span>
+
+func OneHot(m *Model, name string, dtype T.Dtype, numClasses int) *OneHotLayer <span class="cov8" title="1">{
+        if numClasses &lt; 1 </span><span class="cov0" title="0">{
+                panic("numClasses must be greater than 0")</span>
+        }
+        <span class="cov8" title="1">o := &amp;OneHotLayer{LayerBase{m.Graph, name, "onehot", false, nil, nil}, numClasses, dtype}
+        m.AddLayer(o)
+        return o</span>
+}
+
+// Attach attaches the layer to a previous node.
+func (l *OneHotLayer) Attach(n *G.Node) (*G.Node, error) <span class="cov8" title="1">{
+        if err := validateShape(n.Shape(), valNDims(1)); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">if n.Dtype() != G.Int </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("OneHotLayer only supports integer inputs")
+        }</span>
+        <span class="cov8" title="1">output, err := G.ApplyOp(&amp;oneHotOp{numClasses: l.NumClasses, dType: l.DType}, n)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">l.InputNodes = []*G.Node{n}
+        l.OutputNode = output
+        return output, nil</span>
+}
+
+func (l *OneHotLayer) MustAttach(n *G.Node) *G.Node <span class="cov0" title="0">{ return mustAttach(l, n) }</span>
+</pre>
+		
+		<pre class="file" id="file9" style="display: none">package goras
+
+import (
+        "math"
+
+        G "gorgonia.org/gorgonia"
+        T "gorgonia.org/tensor"
+)
+
+// MaxPooling2DLayer is a max pooling layer.
+//   - Input Shape: (batch_size, num_channels, img_height, img_width)
+//   - Output Shape: (batch_size, num_channels, img_height, img_width) [img_height and img_width will be smaller than the input]
+type MaxPooling2DLayer struct {
+        LayerBase
+        PoolSize []int
+        Stride   []int
+        Padding  string
+}
+
+// SimpleMaxPooling2D creates a new max pooling layer on the specified model.
+// It will have padding=same stride=poolSize, and it is the same in both dims.
+func SimpleMaxPooling2D(m *Model, name string, poolSize int) *MaxPooling2DLayer <span class="cov0" title="0">{
+        l := &amp;MaxPooling2DLayer{
+                LayerBase{m.Graph, name, "maxpool2d", false, nil, nil},
+                []int{poolSize, poolSize},
+                []int{poolSize, poolSize},
+                "same",
+        }
+        m.AddLayer(l)
+        return l
+}</span>
+
+// MaxPooling2D creates a new max pooling layer on the specified model.
+// Padding can be either "same" or "valid".
+func MaxPooling2D(m *Model, name string, poolSize, stride []int, padding string) *MaxPooling2DLayer <span class="cov0" title="0">{
+        l := &amp;MaxPooling2DLayer{
+                LayerBase{m.Graph, name, "maxpool2d", false, nil, nil},
+                poolSize,
+                stride,
+                padding,
+        }
+        m.AddLayer(l)
+        return l
+}</span>
+
+// Attach attaches the MaxPooling2DLayer to the given node.
+func (l *MaxPooling2DLayer) Attach(x *G.Node) (*G.Node, error) <span class="cov0" title="0">{
+        if err := validateShape(x.Shape(), valNDims(4)); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">pad := []int{0, 0} // padding=valid
+        if l.Padding == "same" </span><span class="cov0" title="0">{
+                padH := calculateSamePadding(x.Shape()[2], l.PoolSize[0], l.Stride[0])
+                padW := calculateSamePadding(x.Shape()[3], l.PoolSize[1], l.Stride[1])
+                pad = append(padH, padW...)
+        }</span>
+        <span class="cov0" title="0">on, err := G.MaxPool2D(x, T.Shape(l.PoolSize), pad, l.Stride)
+        l.OutputNode = on
+        if on != nil </span><span class="cov0" title="0">{
+                G.WithName(l.Name() + ".maxpool")(on)
+        }</span>
+        <span class="cov0" title="0">l.InputNodes = []*G.Node{x}
+        return on, err</span>
+}
+
+// MustAttach attaches the MaxPooling2DLayer to the given node.
+func (l *MaxPooling2DLayer) MustAttach(n *G.Node) *G.Node <span class="cov0" title="0">{ return mustAttach(l, n) }</span>
+
+// Parameters returns a map of the parameters of the layer.
+func (l *MaxPooling2DLayer) Parameters() map[string]*G.Node <span class="cov0" title="0">{ return map[string]*G.Node{} }</span>
+
+// This function calculates the padding for "same".
+// I borrowed the calculations from here: https://www.pico.net/kb/what-is-the-difference-between-same-and-valid-padding-in-tf-nn-max-pool-of-tensorflow/
+func calculateSamePadding(width, filterSize, stride int) []int <span class="cov0" title="0">{
+        outWidth := int(math.Ceil(float64(width) / float64(stride)))
+        padAlongWidth := int(math.Max(float64((outWidth-1)*stride+filterSize-width), 0))
+        padLeft := padAlongWidth / 2
+        padRight := padAlongWidth - padLeft
+        return []int{padLeft, padRight}
+}</span>
+</pre>
+		
+		<pre class="file" id="file10" style="display: none">package goras
+
+import (
+        G "gorgonia.org/gorgonia"
+        T "gorgonia.org/tensor"
+)
+
+// ReshapeLayer is a reshape layer.
+//   - Input Shape: any shape
+//   - Output Shape: the specified shape [as long as both shapes have the same volume]
+type ReshapeLayer struct {
+        LayerBase
+        ToShape T.Shape
+}
+
+// Reshape creates a new ReshapeLayer on the Model with the given target shape.
+func Reshape(model *Model, name string, newShape T.Shape) *ReshapeLayer <span class="cov0" title="0">{
+        l := &amp;ReshapeLayer{
+                LayerBase: LayerBase{model.Graph, name, "reshape", false, nil, nil},
+                ToShape:   newShape,
+        }
+        model.AddLayer(l)
+        return l
+}</span>
+
+// Attach attaches the ReshapeLayer to the given node.
+func (l *ReshapeLayer) Attach(n *G.Node) (*G.Node, error) <span class="cov0" title="0">{
+        if err := validateShape(n.Shape(), valMatchingVolume(l.ToShape)); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">on, err := G.Reshape(n, l.ToShape)
+        l.OutputNode = on
+        if on != nil </span><span class="cov0" title="0">{
+                G.WithName(l.Name() + ".reshape")(on)
+        }</span>
+        <span class="cov0" title="0">l.InputNodes = []*G.Node{n}
+        return on, err</span>
+}
+
+// MustAttach attaches the ReshapeLayer to the given node. It panics on error.
+func (l *ReshapeLayer) MustAttach(n *G.Node) *G.Node <span class="cov0" title="0">{ return mustAttach(l, n) }</span>
+
+// Parameters returns a map of the parameters of the layer.
+func (l *ReshapeLayer) Parameters() map[string]*G.Node <span class="cov0" title="0">{
+        return make(map[string]*G.Node)
+}</span>
+</pre>
+		
+		<pre class="file" id="file11" style="display: none">package goras
+
+import G "gorgonia.org/gorgonia"
+
+// BCE creates the nodes to calculate binary crossentropy loss between a predicted and target node.
+// It should be used when using Model.Build().
+func BCELoss(targetName string, output *G.Node) LossFunc <span class="cov8" title="1">{
+        return func() (*G.Node, map[string]*G.Node, error) </span><span class="cov8" title="1">{
+                target := G.NewMatrix(output.Graph(), output.Dtype(), G.WithShape(output.Shape()...), G.WithName(targetName))
+                x1, err := G.Log(output)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x2, err := G.Sub(G.NewConstant(1.0, G.WithName(targetName+".const1a")), output)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x2, err = G.Log(x2)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x1, err = G.HadamardProd(target, x1)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x3, err := G.Sub(G.NewConstant(1.0, G.WithName(targetName+".const1b")), target)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x2, err = G.HadamardProd(x3, x2)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x, err := G.Add(x1, x2)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x, err = G.Mean(x)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x, err = G.Neg(x)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">return x, map[string]*G.Node{targetName: target}, nil</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file12" style="display: none">package goras
+
+import (
+        "fmt"
+
+        G "gorgonia.org/gorgonia"
+)
+
+func CCELoss(targetName string, output *G.Node) LossFunc <span class="cov8" title="1">{
+        return func() (*G.Node, map[string]*G.Node, error) </span><span class="cov8" title="1">{
+                target := G.NewMatrix(output.Graph(), output.Dtype(), G.WithShape(output.Shape()...), G.WithName(targetName))
+                x, err := G.Log(output)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, fmt.Errorf("CCE error while performing Log op: %v", err)
+                }</span>
+                <span class="cov8" title="1">x, err = G.HadamardProd(target, x)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, fmt.Errorf("CCE error while performing HardmanProd op: %v", err)
+                }</span>
+                <span class="cov8" title="1">x, err = G.Sum(x, 1)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, fmt.Errorf("CCE error while performing Sum op: %v", err)
+                }</span>
+                <span class="cov8" title="1">x, err = G.Mean(x)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, fmt.Errorf("CCE error while performing Mean op: %v", err)
+                }</span>
+                <span class="cov8" title="1">x, err = G.Neg(x)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, fmt.Errorf("CCE error while performing Neg op: %v", err)
+                }</span>
+                <span class="cov8" title="1">return x, map[string]*G.Node{targetName: target}, nil</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file13" style="display: none">package goras
+
+import (
+        "fmt"
+
+        G "gorgonia.org/gorgonia"
+)
+
+func L2Loss(layers ...Layer) LossFunc <span class="cov0" title="0">{
+        return func() (*G.Node, map[string]*G.Node, error) </span><span class="cov0" title="0">{
+                if len(layers) == 0 </span><span class="cov0" title="0">{
+                        return nil, nil, fmt.Errorf("no layers provided to L2Loss")
+                }</span>
+                // get a list of all trainable parameters
+                <span class="cov0" title="0">var params []*G.Node
+                for _, layer := range layers </span><span class="cov0" title="0">{
+                        for _, param := range layer.Parameters() </span><span class="cov0" title="0">{
+                                params = append(params, param)
+                        }</span>
+                }
+                <span class="cov0" title="0">var sumNodes []*G.Node
+                for _, param := range params </span><span class="cov0" title="0">{
+                        x, err := G.Square(param)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, nil, err
+                        }</span>
+                        <span class="cov0" title="0">x, err = G.Sum(x, allAxes(param.Shape())...)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, nil, err
+                        }</span>
+                        <span class="cov0" title="0">sumNodes = append(sumNodes, x)</span>
+                }
+                <span class="cov0" title="0">total := sumNodes[0]
+                for _, node := range sumNodes[1:] </span><span class="cov0" title="0">{
+                        var err error
+                        total, err = G.Add(total, node)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, nil, err
+                        }</span>
+                }
+                <span class="cov0" title="0">return total, map[string]*G.Node{}, nil</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file14" style="display: none">package goras
+
+import G "gorgonia.org/gorgonia"
+
+// MSE creates the nodes to calculate mean squared error loss between a predicted and target node.
+// It should be used when using Model.Build().
+func MSELoss(targetName string, output *G.Node) LossFunc <span class="cov8" title="1">{
+        return func() (*G.Node, map[string]*G.Node, error) </span><span class="cov8" title="1">{
+                target := G.NewMatrix(output.Graph(), output.Dtype(), G.WithShape(output.Shape()...), G.WithName(targetName))
+                x, err := G.Sub(output, target)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x, err = G.Square(x)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">x, err = G.Mean(x)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, nil, err
+                }</span>
+                <span class="cov8" title="1">return x, map[string]*G.Node{targetName: target}, nil</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file15" style="display: none">package goras
+
+import (
+        "fmt"
+
+        G "gorgonia.org/gorgonia"
+)
+
+// KNOWN BUG: I'm pretty certain this will not work if the graph is using float32s, because all the weights are float64
+func WeightedAdditiveLoss(losses []LossFunc, weights []float64) LossFunc <span class="cov0" title="0">{
+        return func() (*G.Node, map[string]*G.Node, error) </span><span class="cov0" title="0">{
+                if len(losses) != len(weights) </span><span class="cov0" title="0">{
+                        return nil, nil, fmt.Errorf("number of losses and weights must match")
+                }</span>
+                <span class="cov0" title="0">lossNodes := []*G.Node{}
+                allLossInps := map[string]*G.Node{}
+                for _, loss := range losses </span><span class="cov0" title="0">{
+                        lossNode, lossInp, err := loss()
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, nil, err
+                        }</span>
+                        <span class="cov0" title="0">lossNodes = append(lossNodes, lossNode)
+                        for k, v := range lossInp </span><span class="cov0" title="0">{
+                                if _, ok := allLossInps[k]; ok </span><span class="cov0" title="0">{
+                                        return nil, nil, fmt.Errorf("loss with name %s already exists", k)
+                                }</span>
+                                <span class="cov0" title="0">allLossInps[k] = v</span>
+                        }
+                }
+                <span class="cov0" title="0">var total *G.Node
+                for i, lossNode := range lossNodes </span><span class="cov0" title="0">{
+                        // BUG: the name here is not unique
+                        scaleNode := G.NewConstant(weights[i], G.WithName(fmt.Sprintf("weightedadditiveloss.weight%d", i)))
+                        x, err := G.Mul(lossNode, scaleNode)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return nil, nil, err
+                        }</span>
+                        <span class="cov0" title="0">if total == nil </span><span class="cov0" title="0">{
+                                total = x
+                        }</span> else<span class="cov0" title="0"> {
+                                total, err = G.Add(total, x)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        return nil, nil, err
+                                }</span>
+                        }
+                }
+                <span class="cov0" title="0">return total, allLossInps, nil</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file16" style="display: none">package goras
+
+import (
+        "encoding/gob"
+        "fmt"
+        "io"
+        "strings"
+
+        G "gorgonia.org/gorgonia"
+        T "gorgonia.org/tensor"
+)
+
+// Model is the core primitive of goras.
+// It is effectively a wrapper around a Gorgonia graph, with extra functionality.
+type Model struct {
+        Graph             *G.ExprGraph
+        Layers            []Layer
+        Machine           G.VM
+        InputNodes        map[string]*G.Node
+        OutputNodes       map[string]*G.Node
+        OutputValues      map[string]*G.Value // This is deliberately a ref because i think maps are scary
+        LossValue         G.Value
+        LossRequiredNodes map[string]*G.Node
+}
+
+// NewModel creates a new model with no layers
+func NewModel() *Model <span class="cov8" title="1">{
+        return &amp;Model{Graph: G.NewGraph(), Layers: []Layer{}}
+}</span>
+
+// AddLayer adds a layer to the model. You usually don't need to call this directly, as the layer constructors do it for you.
+func (m *Model) AddLayer(l Layer) <span class="cov8" title="1">{
+        m.Layers = append(m.Layers, l)
+}</span>
+
+type buildParams struct {
+        inputNodes  map[string]*G.Node
+        outputNodes map[string]*G.Node
+        loss        LossFunc
+}
+
+// BuildOpts are options for the Build method.
+type BuildOpts func(*buildParams)
+
+// WithInput adds an input node to the model.
+//   - inputName: The name we will use to pass tensors to this node. This must be unique, and will be used later in fit and predict methods.
+//   - inputNode: The node to use as the input. This is usually from a goras.Input layer.
+func WithInput(inputName string, inputNode *G.Node) BuildOpts <span class="cov8" title="1">{
+        return func(b *buildParams) </span><span class="cov8" title="1">{ b.inputNodes[inputName] = inputNode }</span>
+}
+
+// WithOutput adds an output node to the model.
+//   - outputName: The name we will use to get tensors from this node. This must be unique, and will be used later in fit and predict methods.
+//   - outputNode: The node to use as the output.
+func WithOutput(name string, outputNode *G.Node) BuildOpts <span class="cov8" title="1">{
+        return func(b *buildParams) </span><span class="cov8" title="1">{ b.outputNodes[name] = outputNode }</span>
+}
+
+// WithLoss specifies the loss function for the model.
+func WithLoss(loss LossFunc) BuildOpts <span class="cov8" title="1">{
+        return func(b *buildParams) </span><span class="cov8" title="1">{ b.loss = loss }</span>
+}
+
+// Build builds the model, using a specified input and output node.
+// It adds the loss function to the graph, and creates the machine.
+// This should only be called once per model.
+func (m *Model) Build(opts ...BuildOpts) error <span class="cov8" title="1">{
+        buildParams := &amp;buildParams{
+                inputNodes:  make(map[string]*G.Node),
+                outputNodes: make(map[string]*G.Node),
+        }
+        for _, opt := range opts </span><span class="cov8" title="1">{
+                opt(buildParams)
+        }</span>
+        <span class="cov8" title="1">if len(buildParams.inputNodes) == 0 || len(buildParams.outputNodes) == 0 </span><span class="cov0" title="0">{
+                return fmt.Errorf("must at least have one input and output node")
+        }</span>
+        <span class="cov8" title="1">if buildParams.loss == nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("loss must be specified")
+        }</span>
+
+        // Store input and output nodes
+        <span class="cov8" title="1">m.InputNodes = buildParams.inputNodes
+        m.OutputNodes = buildParams.outputNodes
+        // Read the outputs to values
+        m.OutputValues = make(map[string]*G.Value, len(m.OutputNodes))
+        for name := range m.OutputNodes </span><span class="cov8" title="1">{
+                var val G.Value
+                G.Read(m.OutputNodes[name], &amp;val)
+                m.OutputValues[name] = &amp;val
+        }</span>
+        // Define loss function
+        <span class="cov8" title="1">lossNode, lossRequiredNodes, err := buildParams.loss()
+        if err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("error while adding loss: %v", err)
+        }</span>
+        <span class="cov8" title="1">G.Read(lossNode, &amp;m.LossValue)
+        m.LossRequiredNodes = lossRequiredNodes
+        trainables := m.Trainables()
+        if len(trainables) != 0 </span><span class="cov8" title="1">{
+                _, err = G.Grad(lossNode, trainables...)
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("error while computing grad: %v", err)
+                }</span>
+        }
+
+        // Check for duplicate node names
+        <span class="cov8" title="1">nodeNames := make(map[string]bool)
+        for _, n := range m.Graph.AllNodes() </span><span class="cov8" title="1">{
+                if _, ok := nodeNames[n.Name()]; ok </span><span class="cov0" title="0">{
+                        return fmt.Errorf("duplicate node name %s, either there are two layers with the same name, or this is a bug (please report)", n.Name())
+                }</span>
+                <span class="cov8" title="1">nodeNames[n.Name()] = true</span>
+        }
+
+        // Check for duplicate layer names
+        <span class="cov8" title="1">layerNames := make(map[string]bool)
+        for _, l := range m.Layers </span><span class="cov8" title="1">{
+                if _, ok := layerNames[l.Name()]; ok </span><span class="cov0" title="0">{
+                        return fmt.Errorf("duplicate layer name %s, either there are two layers with the same name, or this is a bug (please report)", l.Name())
+                }</span>
+                <span class="cov8" title="1">layerNames[l.Name()] = true</span>
+        }
+
+        // Create machine
+        <span class="cov8" title="1">m.Machine = G.NewTapeMachine(m.Graph, G.BindDualValues(m.Trainables()...))
+        return nil</span>
+}
+
+// MustBuild calls Build, but panics if there is an error.
+func (m *Model) MustBuild(opts ...BuildOpts) <span class="cov0" title="0">{
+        err := m.Build(opts...)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// Trainables returns a list of all the trainable nodes in the model.
+func (m *Model) Trainables() G.Nodes <span class="cov8" title="1">{
+        var ret G.Nodes
+        for _, l := range m.Layers </span><span class="cov8" title="1">{
+                if l.Trainable() </span><span class="cov8" title="1">{
+                        for _, t := range l.Parameters() </span><span class="cov8" title="1">{
+                                ret = append(ret, t)
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">return ret</span>
+}
+
+// valueToTensor converts a G.Value to a tensor.
+// The tensor shares the same underlying data as the value, so changing the returned tensor will change the value.
+func valueToTensor(v G.Value) *T.Dense <span class="cov8" title="1">{
+        return T.New(T.WithShape(v.Shape()...), T.WithBacking(v.Data()))
+}</span>
+
+// GetParams returns a map of all the parameters in the model.
+// The keys are the layer name and parameter name, separated by a colon (e.g. "model_1:weights")
+func (m *Model) GetParams() map[string]*T.Dense <span class="cov8" title="1">{
+        ret := make(map[string]*T.Dense)
+        for _, l := range m.Layers </span><span class="cov8" title="1">{
+                for k, v := range l.Parameters() </span><span class="cov8" title="1">{
+                        ret[l.Name()+":"+k] = valueToTensor(v.Value())
+                }</span>
+        }
+        <span class="cov8" title="1">return ret</span>
+}
+
+// SetParams sets the parameters in the model, which can be retrieved with Model.GetParams.
+// It will only load parameters with matching names, and will ignore any others.
+// This means you can load parameters from a model with a different architecture, as long as the names match on equivalent layers.
+func (m *Model) SetParams(params map[string]*T.Dense) error <span class="cov8" title="1">{
+        for _, l := range m.Layers </span><span class="cov8" title="1">{
+                for k, v := range l.Parameters() </span><span class="cov8" title="1">{
+                        if p, ok := params[l.Name()+":"+k]; ok </span><span class="cov8" title="1">{
+                                if err := G.Let(v, p); err != nil </span><span class="cov0" title="0">{
+                                        return fmt.Errorf("error setting parameter %s: %s", l.Name()+":"+k, err)
+                                }</span>
+                        }
+                }
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+// MustSetParams calls SetParams, but panics if there is an error.
+func (m *Model) MustSetParams(params map[string]*T.Dense) <span class="cov0" title="0">{
+        err := m.SetParams(params)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// WriteParams writes the parameters in gob format to an io.Writer.
+// The params are retrieved with Model.GetParams.
+func (m *Model) WriteParams(w io.Writer) error <span class="cov8" title="1">{
+        params := m.GetParams()
+        enc := gob.NewEncoder(w)
+        return enc.Encode(params)
+}</span>
+
+// MustWriteParams calls WriteParams, but panics if there is an error.
+func (m *Model) MustWriteParams(w io.Writer) <span class="cov0" title="0">{
+        err := m.WriteParams(w)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// ReadParams reads the parameters in gob format from an io.Reader.
+// The params are retrieved with Model.GetParams.
+func (m *Model) ReadParams(r io.Reader) error <span class="cov8" title="1">{
+        var params map[string]*T.Dense
+        dec := gob.NewDecoder(r)
+        if err := dec.Decode(&amp;params); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return m.SetParams(params)</span>
+}
+
+// MustReadParams calls ReadParams, but panics if there is an error.
+func (m *Model) MustReadParams(r io.Reader) <span class="cov0" title="0">{
+        err := m.ReadParams(r)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// BindParamsFrom binds the parameters in the model m1 to the parameters in this model m, meaning layers with the same name will share the same tensors.
+// This is a bit of a hack to allow two models to train the same weights.
+// This can be called multiple times, where later binds may override earlier ones.
+// For example, if you are making an autoencoder, you would have one main model for training, and an encoder model and decoder model which are bound to that.
+// That then allows you to run partial bits of the network.
+func (m *Model) BindParamsFrom(m1 *Model) error <span class="cov0" title="0">{
+        paramsSrc := m1.GetParams()
+        for _, l := range m.Layers </span><span class="cov0" title="0">{
+                for k, v := range l.Parameters() </span><span class="cov0" title="0">{
+                        if p, ok := paramsSrc[l.Name()+":"+k]; ok </span><span class="cov0" title="0">{
+                                if err := G.Let(v, p); err != nil </span><span class="cov0" title="0">{
+                                        return fmt.Errorf("error binding parameter %s: %s", l.Name()+":"+k, err)
+                                }</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">return nil</span>
+}
+
+// MustBindParamsFrom calls BindParamsFrom, but panics if there is an error.
+func (m *Model) MustBindParamsFrom(m1 *Model) <span class="cov0" title="0">{
+        err := m.BindParamsFrom(m1)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// CopyParamsFrom copys the parameters in the model m1 to the parameters in this model m, meaning layers with the same name will share the same values in their tensors.
+// The tensors will be copies of each other, so changing one will not change the other.
+// If you want to share the tensors, use BindParamsFrom instead.
+func (m *Model) CopyParamsFrom(m1 *Model) error <span class="cov0" title="0">{
+        paramsSrc := m1.GetParams()
+        for _, l := range m.Layers </span><span class="cov0" title="0">{
+                for k, v := range l.Parameters() </span><span class="cov0" title="0">{
+                        if p, ok := paramsSrc[l.Name()+":"+k]; ok </span><span class="cov0" title="0">{
+                                pCopy := p.Clone().(*T.Dense)
+                                if err := G.Let(v, pCopy); err != nil </span><span class="cov0" title="0">{
+                                        return fmt.Errorf("error copying parameter %s: %s", l.Name()+":"+k, err)
+                                }</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">return nil</span>
+}
+
+// MustCopyParamsFrom calls CopyParamsFrom, but panics if there is an error.
+func (m *Model) MustCopyParamsFrom(m1 *Model) <span class="cov0" title="0">{
+        err := m.CopyParamsFrom(m1)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// PredictBatch runs the model on a batch of input data. The batch size must match the input node shape.
+func (m *Model) PredictBatch(inputs map[string]T.Tensor) (map[string]T.Tensor, error) <span class="cov8" title="1">{
+        if err := checkBatchedInputShapes(m, inputs); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">m.Machine.Reset()
+        for name := range inputs </span><span class="cov8" title="1">{
+                if err := G.Let(m.InputNodes[name], inputs[name]); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        // Set every loss required node to a tensor of the correct shape
+        <span class="cov8" title="1">for _, n := range m.LossRequiredNodes </span><span class="cov8" title="1">{
+                if err := G.Let(n, T.New(T.WithShape(n.Shape()...), T.Of(n.Dtype()))); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        // Run the machine
+        <span class="cov8" title="1">if err := m.Machine.RunAll(); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        // We need to clone here otherwise the next time the machine is run, the tensor will be changed
+        <span class="cov8" title="1">outputTensors := make(map[string]T.Tensor, len(m.OutputNodes))
+        for name := range m.OutputValues </span><span class="cov8" title="1">{
+                outputTensors[name] = T.New(
+                        T.WithShape((*m.OutputValues[name]).Shape()...),
+                        T.WithBacking((*m.OutputValues[name]).Data()),
+                ).Clone().(*T.Dense)
+        }</span>
+        <span class="cov8" title="1">return outputTensors, nil</span>
+}
+
+// MustPredictBatch calls PredictBatch, but panics if there is an error.
+func (m *Model) MustPredictBatch(inputs map[string]T.Tensor) map[string]T.Tensor <span class="cov0" title="0">{
+        ys, err := m.PredictBatch(inputs)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return ys</span>
+}
+
+// FitBatch runs the model on a batch of input data, and then trains the model on the target data.
+// The solver used is passed in as an argument.
+// IMPORTANT NOTE: Currently, when the data is batched, the last batch of data will be discarded if the x size does not evenly divide the batch size.
+func (m *Model) FitBatch(inputs, lossRequirements map[string]T.Tensor, solver G.Solver) (float64, error) <span class="cov8" title="1">{
+        if err := checkBatchedInputShapes(m, inputs); err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov8" title="1">if err := checkBatchedLossRequirementShapes(m, lossRequirements); err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov8" title="1">m.Machine.Reset()
+        for name := range inputs </span><span class="cov8" title="1">{
+                if err := G.Let(m.InputNodes[name], inputs[name]); err != nil </span><span class="cov0" title="0">{
+                        return 0, err
+                }</span>
+        }
+        <span class="cov8" title="1">for name := range lossRequirements </span><span class="cov8" title="1">{
+                if err := G.Let(m.LossRequiredNodes[name], lossRequirements[name]); err != nil </span><span class="cov0" title="0">{
+                        return 0, err
+                }</span>
+        }
+        <span class="cov8" title="1">if err := m.Machine.RunAll(); err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov8" title="1">if err := solver.Step(G.NodesToValueGrads(m.Trainables())); err != nil </span><span class="cov0" title="0">{
+                return 0, err
+        }</span>
+        <span class="cov8" title="1">loss := 0.0
+        switch m.LossValue.Dtype() </span>{
+        case T.Float64:<span class="cov8" title="1">
+                loss = m.LossValue.Data().(float64)</span>
+        case T.Float32:<span class="cov0" title="0">
+                loss = float64(m.LossValue.Data().(float32))</span>
+        default:<span class="cov0" title="0">
+                return 0, fmt.Errorf("unsupported loss dtype %v, please use either float64 or float32", m.LossValue.Dtype())</span>
+        }
+        <span class="cov8" title="1">return loss, nil</span>
+}
+
+// MustFitBatch calls FitBatch, but panics if there is an error.
+func (m *Model) MustFitBatch(inputs, lossRequirements map[string]T.Tensor, solver G.Solver) float64 <span class="cov0" title="0">{
+        loss, err := m.FitBatch(inputs, lossRequirements, solver)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return loss</span>
+}
+
+// FitOpts are options for the Fit method.
+type FitOpt func(*fitParams)
+
+type fitParams struct {
+        Epochs            int
+        LogEvery          int
+        Verbose           bool
+        ClearLine         bool
+        EpochEndCallbakcs []EpochCallback
+}
+
+// WithEpochs sets the number of epochs to train for.
+func WithEpochs(epochs int) FitOpt <span class="cov8" title="1">{ return func(p *fitParams) </span><span class="cov8" title="1">{ p.Epochs = epochs }</span> }
+
+// WithLoggingEvery sets how often to log the loss.
+func WithLoggingEvery(epochs int) FitOpt <span class="cov0" title="0">{ return func(p *fitParams) </span><span class="cov0" title="0">{ p.LogEvery = epochs }</span> }
+
+// WithVerbose sets whether to log the loss.
+func WithVerbose(verbose bool) FitOpt <span class="cov8" title="1">{ return func(p *fitParams) </span><span class="cov8" title="1">{ p.Verbose = verbose }</span> }
+
+// WithClearLine sets whether to clear the line when logging the loss.
+func WithClearLine(clear bool) FitOpt <span class="cov0" title="0">{ return func(p *fitParams) </span><span class="cov0" title="0">{ p.ClearLine = clear }</span> }
+
+// WithEpochCallback adds a callback to be called at the end of each epoch.
+func WithEpochCallback(cb EpochCallback) FitOpt <span class="cov0" title="0">{
+        return func(p *fitParams) </span><span class="cov0" title="0">{ p.EpochEndCallbakcs = append(p.EpochEndCallbakcs, cb) }</span>
+}
+
+// Fit fits the model to the given data.
+func (m *Model) Fit(xs, ys map[string]T.Tensor, solver G.Solver, opts ...FitOpt) error <span class="cov8" title="1">{
+        return m.FitGenerator(NewTTDG(xs, ys), solver, opts...)
+}</span>
+
+// MustFit calls Fit, but panics if there is an error.
+func (m *Model) MustFit(xs, ys map[string]T.Tensor, solver G.Solver, opts ...FitOpt) <span class="cov0" title="0">{
+        err := m.Fit(xs, ys, solver, opts...)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// FitGenerator fits the model to the given data generator.
+func (m *Model) FitGenerator(tdg TrainingDataGenerator, solver G.Solver, opts ...FitOpt) error <span class="cov8" title="1">{
+        params := &amp;fitParams{
+                Epochs:            1,
+                LogEvery:          1,
+                Verbose:           true,
+                ClearLine:         false,
+                EpochEndCallbakcs: []EpochCallback{},
+        }
+        for _, o := range opts </span><span class="cov8" title="1">{
+                o(params)
+        }</span>
+        <span class="cov8" title="1">batchSize := m.getCurrentBatchSize()
+        for epoch := 1; epoch &lt;= params.Epochs; epoch++ </span><span class="cov8" title="1">{
+                tdg.Reset(batchSize)
+                numBatches := tdg.NumBatches()
+                isLoggingEpoch := ((epoch%params.LogEvery == 0) || (epoch == params.Epochs) || (epoch == 1))
+                logEveryBatch := numBatches / 100
+                if logEveryBatch == 0 </span><span class="cov8" title="1">{
+                        logEveryBatch = 1
+                }</span>
+                <span class="cov8" title="1">loss := 0.0
+                currentBatches := 0.0
+                bi := 0
+                for </span><span class="cov8" title="1">{
+                        xBatch, yBatch, err := tdg.NextBatch()
+                        if err != nil </span><span class="cov0" title="0">{
+                                return err
+                        }</span>
+                        <span class="cov8" title="1">if xBatch == nil || yBatch == nil </span><span class="cov8" title="1">{
+                                break</span>
+                        }
+                        <span class="cov8" title="1">batchLoss, err := m.FitBatch(xBatch, yBatch, solver)
+                        if err != nil </span><span class="cov0" title="0">{
+                                return err
+                        }</span>
+                        <span class="cov8" title="1">loss += batchLoss
+                        currentBatches++
+                        if params.Verbose &amp;&amp; isLoggingEpoch &amp;&amp; bi%logEveryBatch == 0 </span><span class="cov0" title="0">{
+                                bar := strings.Repeat("=", int(currentBatches/float64(numBatches)*39))
+                                bar += "&gt;"
+                                fmt.Printf("\rEpoch %d/%d - Loss: %f |%-40v|", epoch, params.Epochs, loss/currentBatches, bar)
+                        }</span>
+                        <span class="cov8" title="1">bi++</span>
+                }
+                <span class="cov8" title="1">if params.Verbose &amp;&amp; isLoggingEpoch </span><span class="cov0" title="0">{
+                        lineEnd := "\n"
+                        if params.ClearLine </span><span class="cov0" title="0">{
+                                lineEnd = "\r"
+                        }</span>
+                        <span class="cov0" title="0">fmt.Printf("\rEpoch %d/%d - Loss: %f |Done| %40v%v", epoch, params.Epochs, loss/currentBatches, "", lineEnd)</span>
+                }
+                <span class="cov8" title="1">for _, cb := range params.EpochEndCallbakcs </span><span class="cov0" title="0">{
+                        if err := cb(epoch, loss/currentBatches); err != nil </span><span class="cov0" title="0">{
+                                return err
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">if params.Verbose </span><span class="cov0" title="0">{
+                fmt.Println()
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+// MustFitGenerator calls FitGenerator, but panics if there is an error.
+func (m *Model) MustFitGenerator(tdg TrainingDataGenerator, solver G.Solver, opts ...FitOpt) <span class="cov0" title="0">{
+        err := m.FitGenerator(tdg, solver, opts...)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+}
+
+// Predict returns the models outputs for the given inputs. It cuts the inputs into batches so the inputs can be of any length.
+func (m *Model) Predict(xs map[string]T.Tensor) (map[string]T.Tensor, error) <span class="cov8" title="1">{
+        xBatchess, numPads, err := batchMultipleTensors(xs, m.getCurrentBatchSize(), true)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">yBatchess := make([]map[string]T.Tensor, len(xBatchess))
+        for bi := range xBatchess </span><span class="cov8" title="1">{
+                yBatches, err := m.PredictBatch(xBatchess[bi])
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                // Remove padding
+                <span class="cov8" title="1">if bi == len(xBatchess)-1 </span><span class="cov8" title="1">{
+                        for name := range yBatches </span><span class="cov8" title="1">{
+                                yBatches[name], err = sliceBatch(yBatches[name], T.S(0, yBatches[name].Shape()[0]-numPads))
+                                if err != nil </span><span class="cov0" title="0">{
+                                        return nil, err
+                                }</span>
+                        }
+                }
+                <span class="cov8" title="1">yBatchess[bi] = yBatches</span>
+        }
+        // Concatenate the batches back together
+        <span class="cov8" title="1">ys := make(map[string]T.Tensor, 0)
+        for name := range yBatchess[0] </span><span class="cov8" title="1">{
+                batchesForOutput := make([]T.Tensor, 0)
+                for batch := range yBatchess </span><span class="cov8" title="1">{
+                        batchesForOutput = append(batchesForOutput, yBatchess[batch][name])
+                }</span>
+                <span class="cov8" title="1">y, err := T.Concat(0, batchesForOutput[0], batchesForOutput[1:]...)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov8" title="1">ys[name] = y</span>
+
+        }
+        <span class="cov8" title="1">return ys, nil</span>
+}
+
+// MustPredict calls Predict, but panics if there is an error.
+func (m *Model) MustPredict(xs map[string]T.Tensor) map[string]T.Tensor <span class="cov0" title="0">{
+        ys, err := m.Predict(xs)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return ys</span>
+}
+
+func (m *Model) getCurrentBatchSize() int <span class="cov8" title="1">{
+        for _, n := range m.InputNodes </span><span class="cov8" title="1">{
+                return n.Shape()[0]
+        }</span>
+        <span class="cov0" title="0">panic("this shouldn't be possible to reach, do you have no input nodes for some reason?")</span>
+}
+
+// Creates a list of batches from the data. The data is a slice of tensors, representing multiple inputs.
+// If zeroPadding is true, the last batch will be padded with zeros if it is smaller than the batch size.
+// If zeroPadding is false, the last batch will be discarded if it is smaller than the batch size.
+// Takes input [input_num]Tensor and returns [batch][input_num]Tensor
+func batchMultipleTensors(inputs map[string]T.Tensor, batchSize int, zeroPad bool) ([]map[string]T.Tensor, int, error) <span class="cov8" title="1">{
+        numRows := -1
+        for _, input := range inputs </span><span class="cov8" title="1">{
+                if numRows == -1 </span><span class="cov8" title="1">{
+                        numRows = input.Shape()[0]
+                }</span> else<span class="cov0" title="0"> if numRows != input.Shape()[0] </span><span class="cov0" title="0">{
+                        return nil, 0, fmt.Errorf("all inputs must have the same number of rows")
+                }</span>
+        }
+        <span class="cov8" title="1">remainder := numRows % batchSize
+        numNeededBatch := batchSize - remainder
+        if remainder == 0 </span><span class="cov8" title="1">{
+                numNeededBatch = 0
+        }</span>
+        // We need to copy so we dont modify the inputs array. This does not do tensor copying, just the slice
+        <span class="cov8" title="1">paddedInputs := make(map[string]T.Tensor, len(inputs))
+        copyMap(paddedInputs, inputs)
+        // If we have a number of inputs that does not perfectly fit, either pad or cut off the remainder
+        if remainder != 0 </span><span class="cov0" title="0">{
+                if zeroPad </span><span class="cov0" title="0">{
+                        // Pad the inputs so the remainder is part of a batch
+                        for name := range paddedInputs </span><span class="cov0" title="0">{
+                                paddingShape := append([]int{numNeededBatch}, paddedInputs[name].Shape()[1:]...)
+                                padding := T.New(T.WithShape(paddingShape...), T.Of(paddedInputs[name].Dtype()))
+                                var err error
+                                paddedInputs[name], err = T.Concat(0, paddedInputs[name], padding)
+                                if err != nil </span><span class="cov0" title="0">{
+                                        return nil, 0, err
+                                }</span>
+                        }
+                } else<span class="cov0" title="0"> {
+                        // Cut off the remainder
+                        for inputI := range paddedInputs </span><span class="cov0" title="0">{
+                                var err error
+                                paddedInputs[inputI], err = sliceBatch(paddedInputs[inputI], T.S(0, numRows-remainder))
+                                if err != nil </span><span class="cov0" title="0">{
+                                        return nil, 0, err
+                                }</span>
+                        }
+                }
+        }
+        <span class="cov8" title="1">var batchedInputs []map[string]T.Tensor
+        numPaddedRows := -1
+        for _, input := range paddedInputs </span><span class="cov8" title="1">{
+                numPaddedRows = input.Shape()[0]
+                break</span>
+        }
+        <span class="cov8" title="1">numBatches := numPaddedRows / batchSize
+        for batchI := 0; batchI &lt; numBatches; batchI += 1 </span><span class="cov8" title="1">{
+                batch := map[string]T.Tensor{}
+                for inputName, input := range paddedInputs </span><span class="cov8" title="1">{
+                        batchStart := batchI * batchSize
+                        slice, err := sliceBatch(input, T.S(batchStart, batchStart+batchSize))
+                        if err != nil </span><span class="cov0" title="0">{
+                                panic(err)</span> // TODO - handle this error
+                        }
+                        <span class="cov8" title="1">batch[inputName] = slice</span>
+                }
+                <span class="cov8" title="1">batchedInputs = append(batchedInputs, batch)</span>
+        }
+        <span class="cov8" title="1">return batchedInputs, numNeededBatch, nil</span>
+}
+
+// This performs a slice on the first dimension but guarantees that the output will have same ndims as input
+func sliceBatch(t T.Tensor, slice T.Slice) (T.Tensor, error) <span class="cov8" title="1">{
+        origShape := t.Shape()
+        st, err := t.Slice(slice)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">if len(st.Shape()) != len(origShape) </span><span class="cov0" title="0">{
+                newShape := origShape
+                newShape[0] = 1
+                err = st.Reshape(newShape...)
+                if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov8" title="1">return st, nil</span>
+}
+
+// Summary returns a string summarising the model.
+func (m *Model) Summary() string <span class="cov0" title="0">{
+        s := ""
+        s += "================== Inputs ===================\n"
+        for name, node := range m.InputNodes </span><span class="cov0" title="0">{
+                s += fmt.Sprintf("Input       %-20v          Shape: %-20v\n", name, fmt.Sprint(node.Shape()))
+        }</span>
+        <span class="cov0" title="0">s += "================== Outputs ==================\n"
+        for name, node := range m.OutputNodes </span><span class="cov0" title="0">{
+                s += fmt.Sprintf("Output      %-20v          Shape: %-20v\n", name, fmt.Sprint(node.Shape()))
+        }</span>
+        <span class="cov0" title="0">s += "================= Loss Reqs =================\n"
+        for name, node := range m.LossRequiredNodes </span><span class="cov0" title="0">{
+                s += fmt.Sprintf("Loss Req    %-20v          Shape: %-20v\n", name, fmt.Sprint(node.Shape()))
+        }</span>
+        <span class="cov0" title="0">totalParams := 0
+        s += "============= Registered Layers =============\n"
+        for li := range m.Layers </span><span class="cov0" title="0">{
+                reqs := make([]string, 0)
+                for _, r := range m.Layers[li].INodes() </span><span class="cov0" title="0">{
+                        reqs = append(reqs, r.Name())
+                }</span>
+                <span class="cov0" title="0">numParams := 0
+                for _, p := range m.Layers[li].Parameters() </span><span class="cov0" title="0">{
+                        numParams += p.DataSize()
+                }</span>
+                <span class="cov0" title="0">totalParams += numParams
+                s += fmt.Sprintf("Layer %-3v %9v::%-21vShape: %-20v From: %-20v Num Params %v\n",
+                        li, m.Layers[li].Name(), m.Layers[li].Type(),
+                        fmt.Sprint(m.Layers[li].Node().Shape()),
+                        reqs, numParams)</span>
+        }
+        <span class="cov0" title="0">s += "=================== Stats ===================\n"
+        s += fmt.Sprintf("Total number of parameters: %v\n", totalParams)
+        return s</span>
+}
+</pre>
+		
+		<pre class="file" id="file17" style="display: none">package goras
+
+import "fmt"
+
+// NewNamer creates a new Namer with the given base name.
+func NewNamer(baseName string) func() string <span class="cov8" title="1">{
+        counter := 0
+        return func() string </span><span class="cov8" title="1">{
+                counter++
+                return fmt.Sprintf("%s_%d", baseName, counter)
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file18" style="display: none">package goras
+
+// WARNING - I think this should probably be in gorgonia, but for now it will live here.
+
+import (
+        "fmt"
+        "hash"
+
+        "github.com/chewxy/hm"
+        "gorgonia.org/gorgonia"
+        "gorgonia.org/tensor"
+)
+
+var _ gorgonia.Op = &amp;oneHotOp{}
+var _ gorgonia.SDOp = &amp;oneHotOp{}
+
+type oneHotOp struct {
+        numClasses int
+        dType      tensor.Dtype
+}
+
+// DiffWRT implements gorgonia.SDOp.
+func (*oneHotOp) DiffWRT(inputs int) []bool <span class="cov0" title="0">{
+        // I'm pretty sure you cant, nor would ever want to, take the derivative of this op.
+        return make([]bool, inputs)
+}</span>
+
+// SymDiff implements gorgonia.SDOp.
+func (*oneHotOp) SymDiff(inputs gorgonia.Nodes, output *gorgonia.Node, grad *gorgonia.Node) (retVal gorgonia.Nodes, err error) <span class="cov0" title="0">{
+        panic("unimplemented (tho tbf this should never be called)")</span>
+}
+
+// Arity implements gorgonia.Op.
+func (*oneHotOp) Arity() int <span class="cov8" title="1">{
+        return 1 // we expect just a vector of indices
+}</span>
+
+// CallsExtern implements gorgonia.Op.
+func (*oneHotOp) CallsExtern() bool <span class="cov8" title="1">{
+        return false
+}</span>
+
+// Do implements gorgonia.Op.
+func (op *oneHotOp) Do(inp ...gorgonia.Value) (gorgonia.Value, error) <span class="cov8" title="1">{
+        batchSize := inp[0].Shape()[0]
+        tens := tensor.New(tensor.WithShape(batchSize, op.numClasses), tensor.Of(op.dType))
+        for i := 0; i &lt; batchSize; i++ </span><span class="cov8" title="1">{
+                index := inp[0].Data().([]int)[i]
+                var err error
+                switch op.dType </span>{
+                case tensor.Int:<span class="cov0" title="0">
+                        err = tens.SetAt(int(1), i, index)</span>
+                case tensor.Float64:<span class="cov8" title="1">
+                        err = tens.SetAt(float64(1), i, index)</span>
+                case tensor.Float32:<span class="cov0" title="0">
+                        err = tens.SetAt(float32(1), i, index)</span>
+                case tensor.Bool:<span class="cov0" title="0">
+                        err = tens.SetAt(true, i, index)</span>
+                }
+                <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov8" title="1">return tens, nil</span>
+}
+
+// InferShape implements gorgonia.Op.
+func (op *oneHotOp) InferShape(inputs ...gorgonia.DimSizer) (tensor.Shape, error) <span class="cov8" title="1">{
+        s := inputs[0].(tensor.Shape).Clone()
+        s = append(s, op.numClasses)
+        return s, nil
+}</span>
+
+// OverwritesInput implements gorgonia.Op.
+func (*oneHotOp) OverwritesInput() int <span class="cov0" title="0">{
+        return -1
+}</span>
+
+// ReturnsPtr implements gorgonia.Op.
+func (*oneHotOp) ReturnsPtr() bool <span class="cov8" title="1">{
+        return false
+}</span>
+
+// String implements gorgonia.Op.
+func (*oneHotOp) String() string <span class="cov8" title="1">{
+        return "OneHotOp"
+}</span>
+
+// Type implements gorgonia.Op.
+func (*oneHotOp) Type() hm.Type <span class="cov8" title="1">{
+        ohTypeInput := gorgonia.TensorType{
+                Dims: 1,
+                Of:   tensor.Int,
+        }
+        ohTypeOutput := gorgonia.TensorType{
+                Dims: 2,
+                Of:   tensor.Float64,
+        }
+        return hm.NewFnType(ohTypeInput, ohTypeOutput)
+}</span>
+
+// I dont actually know what this is for (i just copied this code from another op)
+func (op *oneHotOp) WriteHash(h hash.Hash) <span class="cov8" title="1">{ fmt.Fprintf(h, op.String()) }</span>
+
+// Hashcode implements gorgonia.Op.
+func (*oneHotOp) Hashcode() uint32 <span class="cov0" title="0">{
+        // I dont actually know what this is for
+        panic("unimplementedb")</span>
+}
+</pre>
+		
+		<pre class="file" id="file19" style="display: none">package goras
+
+import (
+        "fmt"
+
+        T "gorgonia.org/tensor"
+)
+
+type shapeValidator func(T.Shape) error
+
+func validateShape(shape T.Shape, vals ...shapeValidator) error <span class="cov8" title="1">{
+        for _, val := range vals </span><span class="cov8" title="1">{
+                if err := val(shape); err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+func valNDims(n int) shapeValidator <span class="cov8" title="1">{
+        return func(s T.Shape) error </span><span class="cov8" title="1">{
+                if len(s) != n </span><span class="cov0" title="0">{
+                        return fmt.Errorf("expected shape with ndims %v but got ndims %v with shape %v", len(s), n, s)
+                }</span>
+                <span class="cov8" title="1">return nil</span>
+        }
+}
+
+func valNthDim(dim int, val int) shapeValidator <span class="cov0" title="0">{
+        return func(s T.Shape) error </span><span class="cov0" title="0">{
+                if s[dim] != val </span><span class="cov0" title="0">{
+                        return fmt.Errorf("expected shape[%v] to be %v but got %v", dim, val, s[dim])
+                }</span>
+                <span class="cov0" title="0">return nil</span>
+        }
+}
+
+func valMatchingDim(target T.Shape) shapeValidator <span class="cov0" title="0">{
+        return func(s T.Shape) error </span><span class="cov0" title="0">{
+                if !s.Eq(target) </span><span class="cov0" title="0">{
+                        return fmt.Errorf("expected shape %v but got %v", target, s)
+                }</span>
+                <span class="cov0" title="0">return nil</span>
+        }
+}
+
+func valMatchingVolume(target T.Shape) shapeValidator <span class="cov0" title="0">{
+        return func(s T.Shape) error </span><span class="cov0" title="0">{
+                if s.TotalSize() != target.TotalSize() </span><span class="cov0" title="0">{
+                        return fmt.Errorf("shapes must have the same size: %v and %v", target, s)
+                }</span>
+                <span class="cov0" title="0">return nil</span>
+        }
+}
+
+func valAtLeastNDims(n int) shapeValidator <span class="cov8" title="1">{
+        return func(s T.Shape) error </span><span class="cov8" title="1">{
+                if len(s) &lt; n </span><span class="cov0" title="0">{
+                        return fmt.Errorf("expected shape with at least %v dims but got %v", n, len(s))
+                }</span>
+                <span class="cov8" title="1">return nil</span>
+        }
+}
+
+func checkBatchedInputShapes(m *Model, inps map[string]T.Tensor) error <span class="cov8" title="1">{
+        if len(inps) != len(m.InputNodes) </span><span class="cov0" title="0">{
+                return fmt.Errorf("incorrect number of inputs. expected %v but got %v", len(m.InputNodes), len(inps))
+        }</span>
+
+        <span class="cov8" title="1">for name := range inps </span><span class="cov8" title="1">{
+                if _, ok := m.InputNodes[name]; !ok </span><span class="cov0" title="0">{
+                        return fmt.Errorf("input %v not found in model", name)
+                }</span>
+                <span class="cov8" title="1">if !exactShapeEq(m.InputNodes[name].Shape(), inps[name].Shape()) </span><span class="cov0" title="0">{
+                        return fmt.Errorf("input %v had incorrect shape. expected %v but got %v", name, m.InputNodes[name].Shape(), inps[name].Shape())
+                }</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+func checkBatchedLossRequirementShapes(m *Model, outs map[string]T.Tensor) error <span class="cov8" title="1">{
+        if len(outs) != len(m.LossRequiredNodes) </span><span class="cov0" title="0">{
+                return fmt.Errorf("incorrect number of loss requirements. expected %v but got %v", len(m.LossRequiredNodes), len(outs))
+        }</span>
+
+        <span class="cov8" title="1">for name := range outs </span><span class="cov8" title="1">{
+                if _, ok := m.LossRequiredNodes[name]; !ok </span><span class="cov0" title="0">{
+                        return fmt.Errorf("loss requirement %v not found in model", name)
+                }</span>
+                <span class="cov8" title="1">if !exactShapeEq(m.LossRequiredNodes[name].Shape(), outs[name].Shape()) </span><span class="cov0" title="0">{
+                        return fmt.Errorf("input %v had incorrect shape. expected %v but got %v", name, m.LossRequiredNodes[name].Shape(), outs[name].Shape())
+                }</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+func exactShapeEq(a, b T.Shape) bool <span class="cov8" title="1">{
+        if len(a) != len(b) </span><span class="cov0" title="0">{
+                return false
+        }</span>
+        <span class="cov8" title="1">for i := range a </span><span class="cov8" title="1">{
+                if a[i] != b[i] </span><span class="cov0" title="0">{
+                        return false
+                }</span>
+        }
+        <span class="cov8" title="1">return true</span>
+}
+</pre>
+		
+		<pre class="file" id="file20" style="display: none">package goras
+
+import (
+        "reflect"
+
+        "gorgonia.org/tensor"
+        T "gorgonia.org/tensor"
+)
+
+type nilHelperType int
+
+var nilType = T.Dtype{Type: reflect.TypeOf(nilHelperType(0))}
+
+func copyMap[T comparable, U any](dst, src map[T]U) <span class="cov8" title="1">{
+        for k, v := range src </span><span class="cov8" title="1">{
+                dst[k] = v
+        }</span>
+}
+
+// NamedTs is a map of string to T.Tensor.
+// It is just a convenience type to make code nicer to read.
+type NamedTs map[string]T.Tensor
+
+// Return a list of all axes of a tensor
+func allAxes(shape tensor.Shape) []int <span class="cov0" title="0">{
+        axes := make([]int, shape.Dims())
+        for i := range axes </span><span class="cov0" title="0">{
+                axes[i] = i
+        }</span>
+        <span class="cov0" title="0">return axes</span>
+}
+</pre>
+		
+		<pre class="file" id="file21" style="display: none">package goras
+
+import (
+        "image"
+        "image/color"
+
+        "golang.org/x/image/draw"
+        T "gorgonia.org/tensor"
+)
+
+// ImageUtils is a struct that contains functions that are not core to goras, but are useful for image manipulation.
+var ImageUtils imageUtils = imageUtils{}
+
+type imageUtils struct{}
+
+// ImagesToTensor converts a list of image.Image to a tensor, with all values between 0 and 1.
+// Every image should have the same dimensions.
+// If toGreyscale is true, only the r channel of the image will be used, and the tensor will have the shape (n, 1, x, y).
+// If toGreyscale is false, the tensor will have the shape (n, 3, x, y).
+func (imageUtils) ImagesToTensor(imgs []image.Image, toGreyscale bool) T.Tensor <span class="cov0" title="0">{
+        xDim, yDim := imgs[0].Bounds().Size().X, imgs[0].Bounds().Size().Y
+        data := []float64{}
+        numChannels := 3
+        if toGreyscale </span><span class="cov0" title="0">{
+                numChannels = 1
+        }</span>
+        <span class="cov0" title="0">for _, img := range imgs </span><span class="cov0" title="0">{
+                for channel := 0; channel &lt; numChannels; channel++ </span><span class="cov0" title="0">{
+                        for x := 0; x &lt; xDim; x++ </span><span class="cov0" title="0">{
+                                for y := 0; y &lt; yDim; y++ </span><span class="cov0" title="0">{
+                                        r, g, b, _ := img.At(x, y).RGBA()
+                                        r, g, b = r&gt;&gt;8, g&gt;&gt;8, b&gt;&gt;8
+                                        v := 0.0
+                                        switch channel </span>{
+                                        case 0:<span class="cov0" title="0">
+                                                v = float64(r) / 255.0</span>
+                                        case 1:<span class="cov0" title="0">
+                                                v = float64(g) / 255.0</span>
+                                        case 2:<span class="cov0" title="0">
+                                                v = float64(b) / 255.0</span>
+                                        }
+                                        <span class="cov0" title="0">data = append(data, (v))</span>
+                                }
+                        }
+                }
+        }
+        <span class="cov0" title="0">return T.New(T.WithShape(len(imgs), numChannels, xDim, yDim), T.WithBacking(data))</span>
+}
+
+// TensorToImages converts a tensor with values from 0-1 to a list of image.Image.
+// The tensor should have the shape (n, 3, x, y) if fromGreyscale is false, or (n, 1, x, y) if fromGreyscale is true.
+func (imageUtils) TensorToImages(tens T.Tensor, fromGreyscale bool) []image.Image <span class="cov0" title="0">{
+        xDim, yDim := tens.Shape()[2], tens.Shape()[3]
+        imgs := make([]image.Image, tens.Shape()[0])
+        numChannels := 3
+        if fromGreyscale </span><span class="cov0" title="0">{
+                numChannels = 1
+        }</span>
+        <span class="cov0" title="0">for i := 0; i &lt; tens.Shape()[0]; i++ </span><span class="cov0" title="0">{
+                img := image.NewRGBA(image.Rect(0, 0, xDim, yDim))
+                for channel := 0; channel &lt; numChannels; channel++ </span><span class="cov0" title="0">{
+                        for x := 0; x &lt; xDim; x++ </span><span class="cov0" title="0">{
+                                for y := 0; y &lt; yDim; y++ </span><span class="cov0" title="0">{
+                                        v, err := tens.At(i, channel, x, y)
+                                        vi := v.(float64)
+                                        if err != nil </span><span class="cov0" title="0">{
+                                                panic(err)</span>
+                                        }
+                                        <span class="cov0" title="0">if numChannels == 3 </span><span class="cov0" title="0">{
+                                                r, g, b, _ := img.At(x, y).RGBA()
+                                                r, g, b = r&gt;&gt;8, g&gt;&gt;8, b&gt;&gt;8
+                                                r8, g8, b8 := uint8(r), uint8(g), uint8(b)
+                                                switch channel </span>{
+                                                case 0:<span class="cov0" title="0">
+                                                        img.Set(x, y, color.RGBA{uint8(vi * 255), g8, b8, 255})</span>
+                                                case 1:<span class="cov0" title="0">
+                                                        img.Set(x, y, color.RGBA{r8, uint8(vi * 255), b8, 255})</span>
+                                                case 2:<span class="cov0" title="0">
+                                                        img.Set(x, y, color.RGBA{r8, g8, uint8(vi * 255), 255})</span>
+                                                }
+                                        } else<span class="cov0" title="0"> {
+                                                vInt := uint8(vi * 255)
+                                                img.Set(x, y, color.RGBA{vInt, vInt, vInt, 255})
+                                        }</span>
+                                }
+                        }
+                }
+                <span class="cov0" title="0">imgs[i] = img</span>
+        }
+        <span class="cov0" title="0">return imgs</span>
+}
+
+// ResizeImage streches or sqeezes an image to a certain size. It uses the specified interpolation, which is one of "nearest_neighbor", "bilinear" or "approx_bilinear
+func (imageUtils) ResizeImage(img image.Image, width, height int, interpolation string) image.Image <span class="cov0" title="0">{
+        dst := image.NewRGBA(image.Rect(0, 0, width, height))
+        var interpolator draw.Interpolator
+        switch interpolation </span>{
+        case "nearest_neighbor":<span class="cov0" title="0">
+                interpolator = draw.NearestNeighbor</span>
+        case "bilinear":<span class="cov0" title="0">
+                interpolator = draw.BiLinear</span>
+        case "approx_bilinear":<span class="cov0" title="0">
+                interpolator = draw.ApproxBiLinear</span>
+        default:<span class="cov0" title="0">
+                panic("unrecognized interpolation method")</span>
+        }
+        <span class="cov0" title="0">interpolator.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Over, nil)
+        return dst</span>
+}
+
+/*
+// TransformImage rotates and/or scales an image. It uses the specified interpolation, which is one of "nearest_neighbor", "bilinear" or "approx_bilinear
+func (imageUtils) TransformImage(img image.Image, rotationDegrees, scale float64, interpolation string) image.Image {
+        panic("not implemented yet")
+}*/
+</pre>
+		
+		<pre class="file" id="file22" style="display: none">// The stuff in this file is just some stuff to make working with tensors easier.
+// There is a pretty good chance that this stuff is already in gorgonia, but I couldn't find it after all 2 seconds of looking I did.
+package goras
+
+import (
+        "fmt"
+
+        "gorgonia.org/tensor"
+)
+
+// Make2DSliceTensor converts a 2D slice to a tensor. The slice is indexed[row][column].
+func Make2DSliceTensor[T any](data [][]T) (tensor.Tensor, error) <span class="cov8" title="1">{
+        if len(data) == 0 || len(data[0]) == 0 </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("data slice must have at least one row and one column")
+        }</span>
+        <span class="cov8" title="1">var eg T
+        typ, err := GetTensorDataType(eg)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">t := tensor.New(tensor.WithShape(len(data), len(data[0])), tensor.Of(typ))
+        for i, row := range data </span><span class="cov8" title="1">{
+                if len(row) != len(data[0]) </span><span class="cov0" title="0">{
+                        return nil, fmt.Errorf("data slice must have the same number of columns in each row")
+                }</span>
+                <span class="cov8" title="1">for j, v := range row </span><span class="cov8" title="1">{
+                        if err := t.SetAt(v, i, j); err != nil </span><span class="cov0" title="0">{
+                                return nil, err
+                        }</span>
+                }
+        }
+        <span class="cov8" title="1">return t, nil</span>
+}
+
+// MustMake2DSliceTensor calls Make2DSliceTensor and panics if there is an error.
+func MustMake2DSliceTensor[T any](data [][]T) tensor.Tensor <span class="cov0" title="0">{
+        t, err := Make2DSliceTensor(data)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return t</span>
+}
+
+// Make1DSliceTensor converts a 1D slice to a tensor.
+func Make1DSliceTensor[T any](data []T) (tensor.Tensor, error) <span class="cov8" title="1">{
+        if len(data) == 0 </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("data slice must have at least one element")
+        }</span>
+        <span class="cov8" title="1">var eg T
+        typ, err := GetTensorDataType(eg)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">t := tensor.New(tensor.WithShape(len(data)), tensor.Of(typ))
+        for i, v := range data </span><span class="cov8" title="1">{
+                if err := t.SetAt(v, i); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+        }
+        <span class="cov8" title="1">return t, nil</span>
+}
+
+// MustMake1DSliceTensor calls Make1DSliceTensor and panics if there is an error.
+func MustMake1DSliceTensor[T any](data []T) tensor.Tensor <span class="cov0" title="0">{
+        t, err := Make1DSliceTensor(data)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return t</span>
+}
+
+func GetTensorDataType(t interface{}) (tensor.Dtype, error) <span class="cov8" title="1">{
+        switch t.(type) </span>{
+        case int:<span class="cov0" title="0">
+                return tensor.Int, nil</span>
+        case float64:<span class="cov8" title="1">
+                return tensor.Float64, nil</span>
+        case float32:<span class="cov8" title="1">
+                return tensor.Float32, nil</span>
+        case bool:<span class="cov0" title="0">
+                return tensor.Bool, nil</span>
+        default:<span class="cov0" title="0">
+                return tensor.Dtype{}, fmt.Errorf("unsupported type %T", t)</span>
+        }
+}
+
+// MustGetTensorDataType calls GetTensorDataType and panics if there is an error.
+func MustGetTensorDataType(t interface{}) tensor.Dtype <span class="cov0" title="0">{
+        typ, err := GetTensorDataType(t)
+        if err != nil </span><span class="cov0" title="0">{
+                panic(err)</span>
+        }
+        <span class="cov0" title="0">return typ</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>

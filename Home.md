@@ -1,0 +1,1 @@
+Welcome to the goras wiki! I would love it if someone were to write this.
